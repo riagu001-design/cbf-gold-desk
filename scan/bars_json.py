@@ -23,7 +23,8 @@ def snap(iv, minutes_back):
     import auto_scan
     days = max(4, minutes_back / 1440)
     b = auto_scan.candles(iv, days)
-    return [x for x in b if x['t'] >= (time.time() - max(minutes_back * 60, 0)) * 1000] or b[-max(1, int(minutes_back / {'1m': 1, '5m': 5, '15m': 15, '1h': 60, '4h': 240}[iv])):]
+    n = max(1, int(minutes_back / {'1m': 1, '5m': 5, '15m': 15, '1h': 60, '4h': 240}[iv]))
+    return b[-n:]  # the last n candles, so a fresh session still shows the previous session's candles
 
 
 def recent(bars, n):
