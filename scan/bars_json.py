@@ -17,17 +17,13 @@ OUT = '/home/user/gold-desk/crown/bars.json'
 
 
 def snap(iv, minutes_back):
-    for _ in range(3):
-        try:
-            r = requests.post(API, json={'type': 'candleSnapshot', 'req': {
-                'coin': 'xyz:GOLD', 'interval': iv,
-                'startTime': int((time.time() - minutes_back * 60) * 1000)}}, timeout=20).json()
-            if r:
-                return r
-        except (requests.RequestException, ValueError):
-            pass
-        time.sleep(2)
-    raise SystemExit(f'no {iv} candles from Hyperliquid')
+    """29 Nov 2026 (Woody: Swissquote prices on the chart): the signal candles (OANDA history, Swissquote where recorded),
+    no longer Hyperliquid, whose 24/7 weekend trading drew a market the broker does not have. Looks back at least 4 days
+    so a weekend still shows Friday's candles."""
+    import auto_scan
+    days = max(4, minutes_back / 1440)
+    b = auto_scan.candles(iv, days)
+    return [x for x in b if x['t'] >= (time.time() - max(minutes_back * 60, 0)) * 1000] or b[-max(1, int(minutes_back / {'1m': 1, '5m': 5, '15m': 15, '1h': 60, '4h': 240}[iv])):]
 
 
 def recent(bars, n):
@@ -88,7 +84,7 @@ def main():
             'oversold' if r14 is not None and r14 <= 30 else 'neutral')
     d15, d5, d4h, d1h = dmi(b15), dmi(b5), dmi(b4h), dmi(b1h)
     out = {
-        'source': 'Hyperliquid xyz:GOLD (the checker feed)',
+        'source': 'Swissquote (recorded) over OANDA broker candles',
         'asOf': asof,
         'gold_1m': {'asOf': asof, 'recent': recent(b1, 60)},
         'gold_5m': {'asOf': asof, 'recent': recent(b5, 60)},

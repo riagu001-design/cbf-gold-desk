@@ -28,6 +28,11 @@ def atr_s(b, n=14):
     for i in range(n, len(b)): a = (a * (n - 1) + tr[i]) / n; o[i] = a
     return o
 def mark():
+    try:  # 29 Nov 2026: Swissquote price (Woody); Hyperliquid below only if Swissquote is down
+        import sq_feed
+        return sq_feed.live_price()
+    except Exception:
+        pass
     for _ in range(3):
         try:
             m = requests.post(API, json={'type': 'metaAndAssetCtxs', 'dex': 'xyz'}, timeout=20).json()

@@ -33,9 +33,12 @@ def post(body):
 
 
 def candles(iv, days, closed=True):
-    r = post({'type': 'candleSnapshot', 'req': {'coin': 'xyz:GOLD', 'interval': iv, 'startTime': int((time.time() - days * 86400) * 1000)}}) or []
-    now = time.time() * 1000
-    return [dict(t=b['t'], T=b['T'], o=float(b['o']), h=float(b['h']), l=float(b['l']), c=float(b['c'])) for b in r if b['T'] < now or not closed]
+    """29 Nov 2026: the desk's signal candles (OANDA history, Swissquote where recorded) instead of Hyperliquid."""
+    import auto_scan
+    try:
+        return auto_scan.candles(iv, max(days, 4), forming=not closed)
+    except SystemExit:
+        return []
 
 
 def ema(x, n):
@@ -68,6 +71,13 @@ def main():
     ctx = [x for u, x in zip(meta[0]['universe'], meta[1]) if u['name'] == 'xyz:GOLD'][0] if meta else {}
     mark = float(ctx.get('markPx', 0) or 0)
     prev = float(ctx.get('prevDayPx', 0) or 0)
+    try:  # 29 Nov 2026 (Woody): Swissquote price; the day's change is against the last broker daily close
+        import sq_feed, auto_scan
+        mark = sq_feed.live_price()
+        dc = [b for b in auto_scan.candles('1d', 6)]
+        prev = dc[-1]['c'] if dc else prev
+    except Exception:
+        pass
     m5 = candles('5m', 2)
     m15, h1, h4, d1 = candles('15m', 5), candles('1h', 15), candles('4h', 40), candles('1d', 6, closed=False)
 
@@ -78,8 +88,11 @@ def main():
         spoken.append(f'Gold is at {say(mark)}, {"up" if chg >= 0 else "down"} {abs(chg):.0f} dollars on the day.')
     if d1:
         t = d1[-1]
-        facts.append(f'Today so far: high {t["h"]:.1f}, low {t["l"]:.1f}. Yesterday: high {d1[-2]["h"]:.1f}, low {d1[-2]["l"]:.1f}.')
-        spoken.append(f'Today\'s range is {say(t["l"])} to {say(t["h"])}.')
+        dname = dt.datetime.fromtimestamp(t['t'] / 1000, dt.timezone.utc).strftime('%A')  # broker day of the last candle
+        is_today = dt.datetime.fromtimestamp(t['t'] / 1000, dt.timezone.utc).date() == dt.datetime.now(dt.timezone.utc).date()
+        lab = 'Today' if is_today else dname
+        facts.append(f'{lab} (broker day){" so far" if is_today else ", the last trading day"}: high {t["h"]:.1f}, low {t["l"]:.1f}. Day before: high {d1[-2]["h"]:.1f}, low {d1[-2]["l"]:.1f}.')
+        spoken.append(f'{"Today" if is_today else dname}\'s range is {say(t["l"])} to {say(t["h"])}.')
 
     # CrownBearer Neural Brain: the only signal authority; Crown speaks from its status
     try:
@@ -279,7 +292,7 @@ def main():
         facts.append('Desk mode from 28 Nov 2026 (Woody: "Yes do both and find a new strategy"): Then (Woody: "But keep setup coming") ENGINES THAT SEND SETUPS TO TELEGRAM (from 28 Nov 10:15 also the D1/H4/H1/M15 breakout and retest, TESTED, 0.01 lot: D1 and H4 EMA20/50 agree, an H1 close beyond the 20-candle high or low is the level, an M15 retest that closes back beyond it is the entry, stop beyond the last 3 M15 candles plus 0.3 ATR, target 2R; the only one of nine strategies on the D1/H4/H1/M15 plan from Woody to pass the 3-year test: 259 trades, 41 percent wins, +31.7R, profit factor 1.20, final year +4.0R, max drawdown 16.8R, longest losing run 9, buys made the profit and sells were flat): the daily 20-day breakout as the TESTED strategy (0.01 lot minimum risks about 2 daily ATR, well over 100 dollars, with a warning). From 28 Nov 10:30 (Woody: "Drop the trend pullback, only send tested setups") ONLY TESTED SETUPS ARE SENT: the trend pullback is switched off and the London breakout retest is logged only. The 3-year test on OANDA broker prices (Nov 2023 - Nov 2026) showed the trend pullback lost 60.2R over 848 trades (profit factor 0.90; only 2025 positive); over the same 12 months it made +35R on the old Hyperliquid feed (which trades 24/7, 27 percent of its candles in the weekend) but lost 27.8R on broker prices, so the earlier edge came from the feed. Since 28 Nov the desk reads OANDA broker prices for all signals and tests. The London breakout retest runs as a PAPER TEST, logged only. Every tested setup goes to Telegram: one the desk rules block (news window, daily loss limit, a trade already open) arrives as a SETUP BLOCKED, do not enter, notice with the reason. TESTED ENGINE: the daily 20-day breakout (Turtle system 1, both directions): a daily close above the previous 20-day high = buy at that close (below the 20-day low = sell); stop 2 x daily ATR(20); exit on a daily close beyond the 10-day low (high for sells) or an opposite breakout; no target, winners run. Of five candidates fixed before testing it was the only one positive in both development years (+0.8R, +5.9R), in the held-back final year (+4.7R) and with costs and financing doubled: 25 trades in 3 years, 44 percent wins, +11.5R, profit factor 1.88, max drawdown 5.1R, longest losing run 4. Few trades (about 8 a year) and most profit from a few big trends (+6.0R, +7.9R, +4.3R), so a small sample.')
     else:
         facts.append('Desk mode from 16 Nov 2026 (Woody): all earlier strategies are deleted (5 minute dip and 1 hour breakout: no edge in the 12-month and 20-year tests). Four PAPER TESTS run (the 4H EMA 9/21 cross with a 2R target was added at 17:00 on 16 Nov, Woody, for about one more setup a week at any hour). (0) M15 entry with H1 confirmation (Woody design, 16 Nov; since 15:20 the H4 trend no longer blocks, entries 07:00 to 17:00 London; without H4 it was break-even in the unseen test): 15m EMA9/21 cross in the direction of the 1H EMA9/21, stop 2 x 1H ATR, exit when the 1H EMA9/21 flips; the weakest of the tests. (1) Frequent: H1 EMA 9/21 cross either way (H4 no longer blocks since 16 Nov 15:20; entries 07:00 to 17:00 London; without H4 that test made +8.8R PF 1.5 on the unseen half, about 1 to 2 trades a week), stop 2 x 1H ATR, exit on the opposite cross or Friday 21:00; at all hours without H4 it lost in the test, which is why entries are limited to 07:00 to 17:00. The earlier H4 version made profit factor about 1.4 to 2.0 in both halves. (2) Slow: the daily swing pullback with the macro filter (Woody strategies 1 and 4): daily EMA50 above EMA200 = buys only, below = sells only; the day touches the 21-day EMA and closes back beyond it as a confirmation candle; stop beyond the 5-day swing plus 0.2 daily ATR; target 2R; out after 30 trading days; a trade against a clear macro bias (real yields and dollar both moving) is skipped. 20-year test: about 6 trades a year, both decades profitable (profit factor about 1.4 to 1.5), worst losing run about 12R. Risk 1 percent per trade. With daily stops of about 190 dollars per ounce, 1 percent of a 182 dollar account is about 0.01 ounce, so it cannot be traded at the broker 0.01 lot (1 ounce): that would risk about 190 dollars. Messages are marked PAPER TEST.')
-    facts.append('Dashboard: live price and chart, the desk scan, the open trade and account. Signals and tests use OANDA broker prices since 28 Nov 2026; the live price shown is the Hyperliquid mark, within a few dollars of the broker.')
+    facts.append('Dashboard: live price and chart, the desk scan, the open trade and account. Since 29 Nov 2026 (Woody) the live price, the chart and the signals use Swissquote prices: a recorder saves the Swissquote quote every 5 seconds and its candles replace the OANDA broker candles wherever recorded, while OANDA supplies the older history the indicators need. The 3-year tests were run on OANDA prices, which normally differ from Swissquote by under a dollar.')
     spoken.append('Ask me for any detail: levels, the rules, the account or the scanner.')
 
     brief = f'Crown here, Woody. Desk update at {now.strftime("%-I:%M %p").lower()} London time, {day}. ' + ' '.join(spoken)

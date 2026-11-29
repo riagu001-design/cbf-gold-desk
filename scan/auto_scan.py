@@ -32,7 +32,7 @@ OANDA = 'https://api-fxpractice.oanda.com/v3/instruments/XAU_USD/candles'
 OANDA_IV = {'1m': ('M1', 60), '5m': ('M5', 300), '15m': ('M15', 900), '1h': ('H1', 3600), '4h': ('H4', 14400), '1d': ('D', 86400)}
 
 
-def candles(iv, days):
+def candles(iv, days, forming=False):
     """Closed XAU_USD candles from OANDA, the broker market (28 Nov 2026, Woody: "Yes do both"). The 3-year test showed the
     Hyperliquid xyz:GOLD feed (trades 24/7, 27% of its candles in the weekend) gave +35R where broker prices gave -28R over
     the same 12 months, so signals now come from broker prices. Candles are aligned to UTC like the backtests. Read-only:
@@ -51,12 +51,17 @@ def candles(iv, days):
                 time.sleep(3)
         if r is None: raise SystemExit(f'OANDA returned no {iv} candles; scan skipped')
         for c in r:
-            if not c['complete']: continue
+            if not c['complete'] and not forming: continue
             t = int(dt.datetime.fromisoformat(c['time'][:19]).replace(tzinfo=dt.timezone.utc).timestamp() * 1000); m = c['mid']
             out.append(dict(t=t, T=t + sec * 1000 - 1, o=float(m['o']), h=float(m['h']), l=float(m['l']), c=float(m['c'])))
         if len(r) < 5000: break
         start = out[-1]['t'] / 1000 + sec
     if not out: raise SystemExit(f'OANDA returned no {iv} candles; scan skipped')
+    try:  # 29 Nov 2026 (Woody: Swissquote for "Both", chart and signals): Swissquote candles where the recorder covered them
+        import sq_feed
+        out = sq_feed.overlay(out, sec)
+    except Exception:
+        pass
     return out
 
 
@@ -272,6 +277,11 @@ def main():
     if not meta:
         raise SystemExit('price feed returned no mark price; scan skipped')
     mark = [float(x['markPx']) for u, x in zip(meta[0]['universe'], meta[1]) if u['name'] == 'xyz:GOLD'][0]
+    try:  # 29 Nov 2026: Swissquote price for entries (Hyperliquid mark only if Swissquote is down)
+        import sq_feed
+        mark = sq_feed.live_price()
+    except Exception:
+        pass
     now = dt.datetime.now(L)
     tag = now.strftime('%H:%M')
     trade_note = resolve_open(rows, state, m5)
