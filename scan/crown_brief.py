@@ -85,7 +85,8 @@ def main():
     if mark and prev:
         chg = mark - prev
         facts.append(f'Live gold price {mark:.1f} at {tag} London ({chg:+.1f} dollars, {100 * chg / prev:+.2f}% over 24 hours).')
-        spoken.append(f'Gold is at {say(mark)}, {"up" if chg >= 0 else "down"} {abs(chg):.0f} dollars on the day.')
+        wk = now.weekday() == 5 or (now.weekday() == 6 and now.hour < 23) or (now.weekday() == 4 and now.hour >= 22)
+        spoken.append(f'Gold is at {say(mark)}, {"up" if chg >= 0 else "down"} {abs(chg):.0f} dollar{"" if round(abs(chg)) == 1 else "s"} ' + ('since the last daily close.' if wk else 'on the day.'))
     if d1:
         t = d1[-1]
         dname = dt.datetime.fromtimestamp(t['t'] / 1000, dt.timezone.utc).strftime('%A')  # broker day of the last candle
@@ -126,7 +127,7 @@ def main():
         c15 = [b['c'] for b in m15]
         e20, e50 = ema(c15, 20)[-1], ema(c15, 50)[-1]
         e5 = ema([b['c'] for b in m5], 20)[-1] if len(m5) > 20 else c1
-        facts.append(f'Trend: 1 hour {bias} (close {c1:.1f} vs 1 hour EMA50 {e50h:.1f}); 4 hour {b4}. 15 minute EMA20 {e20:.1f}, EMA50 {e50:.1f}; 5 minute EMA20 (the dip level) {e5:.1f}.')
+        pass  # 29 Nov 2026: the old v3.5 trend read is not used by the tested engines; their own D1/H4 read is below
         up15 = e20 > e50  # v3.5: the 15m EMAs set the side; the 1H trend must agree
         side = 'buys' if up15 else 'sells'
         gap = abs(mark - e5)
@@ -192,6 +193,35 @@ def main():
         facts.append(f'Who is in control, 4 hour DI (14): {d4["control"]} (+DI {d4["pdi"]}, -DI {d4["mdi"]}, ADX {d4["adx"]}, {d4["strength"]}). ADX under 20 weak, 20 to 25 building, 25 and over strong.')
         spoken.append(f'On the four hour chart the {d4["control"]} are in control, with {grip}: ADX {d4["adx"]:.0f}, minus DI {d4["mdi"]:.0f} against plus DI {d4["pdi"]:.0f}.')
 
+    # 29 Nov 2026 (Woody: "the pullback is not the priority"): what the two tested engines see now
+    es_br = es_dd = None
+    try:
+        import engines_status as es
+        from engines_status import word
+        es_br, es_dd = es.brr4(now, mark), es.d20(mark)
+        facts.append('TESTED ENGINE BRR4 (breakout and retest, sent to Telegram, 0.01 lot) now: ' + es_br['summary'] + '. Checklist: '
+                     + '; '.join(f"{t} ({'done' if k == 'ok' else 'blocking' if k == 'no' else 'waiting'})" for k, t in es_br['checks']) + '.')
+        facts.append('TESTED ENGINE D20 (daily 20-day breakout, sent to Telegram, 0.01 lot) now: ' + es_dd['summary']
+                     + f". 20-day high {es_dd['hi20']:.1f}, 20-day low {es_dd['lo20']:.1f}, 10-day high {es_dd['hi10']:.1f}, 10-day low {es_dd['lo10']:.1f}, daily ATR {es_dd['atr']:.1f}.")
+        b_ = es_br
+        if b_['open']:
+            lv_ = (mark - b_['open']['entry']) * (1 if b_['open']['side'] == 'BUY' else -1)
+            spoken.append(f"The breakout and retest {b_['open']['side'].lower()} from {say(b_['open']['entry'])} is open, stop {say(b_['open']['stop'])}, target {say(b_['open']['target'])}, {'up' if lv_ >= 0 else 'down'} {abs(lv_):.0f} dollars at 0.01 lot.")
+        elif b_['status'] == 'BLOCKED':
+            spoken.append(f"The breakout and retest engine is standing aside: the daily trend is {word(b_['d1'])} and the four hour is {word(b_['h4'])}, and they must agree.")
+        elif b_['status'] == 'WATCH':
+            spoken.append(f"The breakout and retest engine is watching a {b_['side'].lower()} retest of {say(b_['entry'])}: it needs a fifteen minute candle to come back there and close back {'above' if b_['side'] == 'BUY' else 'below'} it.")
+        else:
+            spoken.append(f"The breakout and retest engine has the daily and four hour trends {word(b_['d1'])}; it waits for a one hour close {'above' if b_['d1'] > 0 else 'below'} the 20-candle {'high' if b_['d1'] > 0 else 'low'} to set its level.")
+        d_ = es_dd
+        if d_['open']:
+            lv_ = (mark - d_['open']['entry']) * (1 if d_['open']['side'] == 'BUY' else -1)
+            spoken.append(f"The daily breakout {d_['open']['side'].lower()} from {say(d_['open']['entry'])} is open, stop {say(d_['open']['stop'])}, {'up' if lv_ >= 0 else 'down'} {abs(lv_):.0f} dollars at 0.01 lot.")
+        else:
+            spoken.append(f"The daily breakout is flat: a daily close above {say(d_['hi20'])} would be a buy, below {say(d_['lo20'])} a sell.")
+    except Exception as ex:
+        facts.append(f'Tested engine read failed this time ({type(ex).__name__}).')
+
     # scan health and latest reason
     last = ''
     try:
@@ -224,8 +254,6 @@ def main():
         live = (mark - ot['entry']) * (1 if ot['side'] == 'BUY' else -1)
         facts.append(f'Open trade: {ot["side"]} at {ot["entry"]}, stop {ot["stop"]}, target {ot["target"]}, sent {ot["given"]} London; live result {live:+.2f} dollars at 0.01 lot.')
         spoken.append(f'We have an open {ot["side"].lower()} from {say(ot["entry"])}, stop {say(ot["stop"])}, target {say(ot["target"])}, currently {"up" if live >= 0 else "down"} {abs(live):.2f} dollars.')
-    else:
-        facts.append('Open real-strategy trade: none (the old dip strategy is deleted; paper tests are listed above).')
     today = [r for r in rows if r['given_at_london'].startswith(now.strftime('%Y-%m-%d'))]
     pl = 0.0
     for r in rows:
@@ -241,8 +269,16 @@ def main():
     pb_pl = sum(float(r['usd_001']) for r in pb_closed if r.get('usd_001')); pb_R = sum(float(r['R']) for r in pb_closed if r.get('R'))
     pl += pb_pl
     desc = lambda r: f"{r['opened'][11:]} {r['side']} {r['entry']} SL {r['stop']} TP {r['target']} " + (f"closed {r['closed'][11:]} {r['how']} {float(r['R']):+.2f}R, {float(r['usd_001']):+.2f} dollars at 0.01 lot" if r.get('closed') else 'open')
-    facts.append(f'Trend pullback (DROPPED 28 Nov, no longer runs) setups today: {len(pb_today)}' + (': ' + '; '.join(desc(r) for r in pb_today) if pb_today else '') + '.')
-    facts.append(f'Pullback engine log: {len(pbr)} setups, {len(pb_closed)} closed, {pb_R:+.2f}R, {pb_pl:+.2f} dollars at 0.01 lot (the sized lots scale this). Account about {BALANCE_START + pl:.2f} dollars at 0.01 lot (194.74 at the 30 Oct weekly report plus live results). Review after 20 trades.')
+    pb_today = []  # 29 Nov 2026: the dropped pullback no longer sends; its history counts in the account only
+    try:
+        import engines_status as es
+        ac = es.account(now); pl = ac['pl']
+        tsd = [r for r in es.trades() if r['live'] and r['opened'].startswith(now.strftime('%Y-%m-%d'))]
+        facts.append(f"Tested engine signals today: {len(tsd)}" + (': ' + '; '.join(f"{r['engine']} {desc(r) if r.get('target') else r['opened'][11:] + ' ' + r['side'] + ' ' + r['entry']}" for r in tsd) if tsd else '') + '.')
+        facts.append(f"Tested engines live so far (BRR4 and D20 since 28 Nov): {ac['tested_n']} signals, {ac['tested_closed']} closed, {ac['tested_R']:+.2f}R; each is reviewed after 20. "
+                     f"Account about {ac['balance']:.2f} dollars at 0.01 lot (194.74 at the 30 Oct weekly report plus every logged signal, including the dropped pullback's {len(pbr)} signals, {pb_pl:+.2f} dollars).")
+    except Exception:
+        facts.append(f'Account about {BALANCE_START + pl:.2f} dollars at 0.01 lot.')
     import csv as _csv
     pb_txt = ''
     try:
@@ -260,7 +296,7 @@ def main():
         _d = json.load(open(f'{G}/d20_state.json')).get('open')
         _dl = list(csv.DictReader(open(f'{G}/d20_log.csv'))) if os.path.exists(f'{G}/d20_log.csv') else []
         _dc = [r for r in _dl if r.get('closed')]
-        facts.append(f"Daily 20-day breakout (D20, TESTED, sent to Telegram since 28 Nov 2026): {len(_dl)} paper trades, {len(_dc)} closed, {sum(float(r['R']) for r in _dc):+.2f}R." + (f" Open {_d['side']} signal from {_d['entry']:.1f} (opened {_d['opened']} London), stop {_d['stop']:.1f}, exit on a daily close beyond the 10-day {'low' if _d['side'] == 'BUY' else 'high'}." if _d else ' Flat: waiting for a daily close beyond the 20-day high or low.'))
+        pass  # 29 Nov 2026: D20 is described by engines_status above
         if _d: d20_txt = f" The daily breakout {_d['side'].lower()} from {say(_d['entry'])} is open, stop {say(_d['stop'])}."
     except (OSError, ValueError, KeyError):
         pass
@@ -270,7 +306,7 @@ def main():
             paper_today += sum(1 for r in _csv.DictReader(open(f'{G}/{_f}')) if (r.get('opened') or '').startswith(now.strftime('%Y-%m-%d')))
         except (OSError, ValueError):
             pass
-    spoken.append(f'{"Only tested setups are sent now. Two engines passed the three year broker test: the breakout and retest, with the daily bias, four hour direction, one hour setup and fifteen minute entry, sent at the 0.01 lot minimum, about one or two a week; and the daily twenty day breakout, whose stop at the 0.01 lot minimum risks well over a hundred dollars. The trend pullback was dropped on 28 November, and the London breakout retest is logged only, not sent. A tested setup the desk rules block comes as a do not enter notice" + (pb_txt or "") + "." + d20_txt + " The account" if ENGINES_OFF else ("Paper test setups today: " + str(paper_today) + ". The account" if paper_today else "No paper test setups yet today. The account")} is about {BALANCE_START + pl:.0f} dollars if every signal was taken at 0.01 lot.' + (' Today the pullback engine sent ' + '; '.join(f"a {r['side'].lower()} at {r['opened'][11:]}" + (f" that closed at its {'target' if 'TARGET' in r['how'] else 'stop' if 'STOP' in r['how'] else r['how'].lower()} for {'plus' if float(r['R']) >= 0 else 'minus'} {abs(float(r['R'])):.1f} R" if r.get('closed') else ' that is still open') for r in pb_today) + '.' if pb_today else ''))
+    spoken.append(f'Only tested setups go to Telegram, at the 0.01 lot minimum: the breakout and retest and the daily breakout. The trend pullback is dropped' + (pb_txt or '') + f'. The account is about {BALANCE_START + pl:.0f} dollars if every signal was taken at 0.01 lot.')
 
     # news
     try:
@@ -289,7 +325,7 @@ def main():
             spoken.append('There is no more high-impact US news today.')
 
     if ENGINES_OFF:
-        facts.append('Desk mode from 28 Nov 2026 (Woody: "Yes do both and find a new strategy"): Then (Woody: "But keep setup coming") ENGINES THAT SEND SETUPS TO TELEGRAM (from 28 Nov 10:15 also the D1/H4/H1/M15 breakout and retest, TESTED, 0.01 lot: D1 and H4 EMA20/50 agree, an H1 close beyond the 20-candle high or low is the level, an M15 retest that closes back beyond it is the entry, stop beyond the last 3 M15 candles plus 0.3 ATR, target 2R; the only one of nine strategies on the D1/H4/H1/M15 plan from Woody to pass the 3-year test: 259 trades, 41 percent wins, +31.7R, profit factor 1.20, final year +4.0R, max drawdown 16.8R, longest losing run 9, buys made the profit and sells were flat): the daily 20-day breakout as the TESTED strategy (0.01 lot minimum risks about 2 daily ATR, well over 100 dollars, with a warning). From 28 Nov 10:30 (Woody: "Drop the trend pullback, only send tested setups") ONLY TESTED SETUPS ARE SENT: the trend pullback is switched off and the London breakout retest is logged only. The 3-year test on OANDA broker prices (Nov 2023 - Nov 2026) showed the trend pullback lost 60.2R over 848 trades (profit factor 0.90; only 2025 positive); over the same 12 months it made +35R on the old Hyperliquid feed (which trades 24/7, 27 percent of its candles in the weekend) but lost 27.8R on broker prices, so the earlier edge came from the feed. Since 28 Nov the desk reads OANDA broker prices for all signals and tests. The London breakout retest runs as a PAPER TEST, logged only. Every tested setup goes to Telegram: one the desk rules block (news window, daily loss limit, a trade already open) arrives as a SETUP BLOCKED, do not enter, notice with the reason. TESTED ENGINE: the daily 20-day breakout (Turtle system 1, both directions): a daily close above the previous 20-day high = buy at that close (below the 20-day low = sell); stop 2 x daily ATR(20); exit on a daily close beyond the 10-day low (high for sells) or an opposite breakout; no target, winners run. Of five candidates fixed before testing it was the only one positive in both development years (+0.8R, +5.9R), in the held-back final year (+4.7R) and with costs and financing doubled: 25 trades in 3 years, 44 percent wins, +11.5R, profit factor 1.88, max drawdown 5.1R, longest losing run 4. Few trades (about 8 a year) and most profit from a few big trends (+6.0R, +7.9R, +4.3R), so a small sample.')
+        pass  # 29 Nov 2026: the desk rules are in crown_prompt.txt (HOW THE DESK WORKS NOW)
     else:
         facts.append('Desk mode from 16 Nov 2026 (Woody): all earlier strategies are deleted (5 minute dip and 1 hour breakout: no edge in the 12-month and 20-year tests). Four PAPER TESTS run (the 4H EMA 9/21 cross with a 2R target was added at 17:00 on 16 Nov, Woody, for about one more setup a week at any hour). (0) M15 entry with H1 confirmation (Woody design, 16 Nov; since 15:20 the H4 trend no longer blocks, entries 07:00 to 17:00 London; without H4 it was break-even in the unseen test): 15m EMA9/21 cross in the direction of the 1H EMA9/21, stop 2 x 1H ATR, exit when the 1H EMA9/21 flips; the weakest of the tests. (1) Frequent: H1 EMA 9/21 cross either way (H4 no longer blocks since 16 Nov 15:20; entries 07:00 to 17:00 London; without H4 that test made +8.8R PF 1.5 on the unseen half, about 1 to 2 trades a week), stop 2 x 1H ATR, exit on the opposite cross or Friday 21:00; at all hours without H4 it lost in the test, which is why entries are limited to 07:00 to 17:00. The earlier H4 version made profit factor about 1.4 to 2.0 in both halves. (2) Slow: the daily swing pullback with the macro filter (Woody strategies 1 and 4): daily EMA50 above EMA200 = buys only, below = sells only; the day touches the 21-day EMA and closes back beyond it as a confirmation candle; stop beyond the 5-day swing plus 0.2 daily ATR; target 2R; out after 30 trading days; a trade against a clear macro bias (real yields and dollar both moving) is skipped. 20-year test: about 6 trades a year, both decades profitable (profit factor about 1.4 to 1.5), worst losing run about 12R. Risk 1 percent per trade. With daily stops of about 190 dollars per ounce, 1 percent of a 182 dollar account is about 0.01 ounce, so it cannot be traded at the broker 0.01 lot (1 ounce): that would risk about 190 dollars. Messages are marked PAPER TEST.')
     facts.append('Dashboard: live price and chart, the desk scan, the open trade and account. Since 29 Nov 2026 (Woody) the live price, the chart and the signals use Swissquote prices: a recorder saves the Swissquote quote every 5 seconds and its candles replace the OANDA broker candles wherever recorded, while OANDA supplies the older history the indicators need. The 3-year tests were run on OANDA prices, which normally differ from Swissquote by under a dollar.')
