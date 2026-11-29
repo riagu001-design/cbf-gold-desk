@@ -32,7 +32,7 @@ def ldn_to_utc(s):  # '2026-11-05 08:20' London -> ISO UTC
 def main():
     now = dt.datetime.now(a.L)
     rows = []
-    m5, m15, h1, h4, d1 = a.candles('5m', 2), a.candles('15m', 5), a.candles('1h', 15), a.candles('4h', 40), a.candles('1d', 6)
+    m5, m15, h1, h4, d1 = a.candles('5m', 4), a.candles('15m', 5), a.candles('1h', 15), a.candles('4h', 40), a.candles('1d', 6)
     meta = a.requests.post(a.API, json={'type': 'metaAndAssetCtxs', 'dex': 'xyz'}, timeout=20).json()
     mark = [float(x['markPx']) for u, x in zip(meta[0]['universe'], meta[1]) if u['name'] == 'xyz:GOLD'][0]
 
