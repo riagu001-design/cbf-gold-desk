@@ -1,0 +1,7 @@
+BRR faster variants, OANDA XAU_USD 2023-11-01 to 2026-11-27; costs $0.4/oz
+variant                            |    n  /wk win%   3y R    PF    DD |     Y1     Y2  final x2cost | PASS
+H1 setup / M15 entry (live BRR4)   |  261  1.7   41   29.5  1.19  17.9 |    3.4   23.2    2.9   14.5 | YES
+H1 setup / M5 entry                |  306  2.0   35  -19.7  0.91  34.7 |  -29.6    8.2    1.7  -49.3 | no
+M15 setup / M15 entry              |  380  2.4   38    2.3  1.01  19.2 |    1.1    6.1   -4.9  -22.7 | no
+M15 setup / M5 entry               |  648  4.2   36  -14.7  0.97  49.8 |    8.5   16.7  -39.9  -71.0 | no
+M5 setup / M5 entry                |  934  6.0   32 -146.2  0.79 155.0 |  -57.5  -37.5  -51.3 -245.5 | no
