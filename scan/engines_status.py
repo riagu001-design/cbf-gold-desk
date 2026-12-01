@@ -45,7 +45,7 @@ def brr4(now, mark):
     hi20, lo20 = max(x['h'] for x in h1[-20:]), min(x['l'] for x in h1[-20:])
     A = a.atr(m15)
     s, pos = st.get('setup'), st.get('open')
-    win = now.weekday() < 5 and 7 <= now.hour < 20
+    win = now.weekday() < 5 and 6 <= now.hour < 20
     side = s['side'] if s else 'BUY' if dirn > 0 else 'SELL' if dirn < 0 else None
     chk = [('ok' if bd else 'no', f'D1 bias {word(bd)} (daily EMA20/50 and close)'),
            ('ok' if b4 == bd and b4 else 'no', f'H4 direction {word(b4)}' + ('' if b4 == bd and b4 else ': D1 and H4 must agree')),
@@ -54,7 +54,7 @@ def brr4(now, mark):
              f'H1 setup: waiting for an H1 close below the 20-candle low {lo20:.1f}' if dirn < 0 else 'H1 setup: none until D1 and H4 agree')),
            ('wait', f"M15 entry: a 15m candle comes back to {s['level']:.1f} (within {0.1 * A:.1f}) and closes back {'above' if s['side'] == 'BUY' else 'below'} it, "
                     f"{'bullish' if s['side'] == 'BUY' else 'bearish'}" if s else 'M15 entry: a retest of the H1 level that holds'),
-           ('ok' if win else 'wait', 'Entry window open (07:00-20:00 London weekdays)' if win else 'Outside the entry window: entries 07:00-20:00 London weekdays')]
+           ('ok' if win else 'wait', 'Entry window open (06:00-20:00 London weekdays)' if win else 'Outside the entry window: entries 06:00-20:00 London weekdays')]
     entry = stop = target = None
     if s:
         sg = 1 if s['side'] == 'BUY' else -1
@@ -67,7 +67,7 @@ def brr4(now, mark):
     elif not dirn:
         status, summary = 'BLOCKED', f'D1 {word(bd)} and H4 {word(b4)} do not agree: no setup until they do'
     elif s:
-        status, summary = 'WATCH', f"Watching the {s['side'].lower()} retest of {s['level']:.1f}" + ('' if win else ' (entries resume 07:00 London on a weekday)')
+        status, summary = 'WATCH', f"Watching the {s['side'].lower()} retest of {s['level']:.1f}" + ('' if win else ' (entries resume 06:00 London on a weekday)')
     else:
         status, summary = 'WAIT', f"D1 and H4 {word(dirn)}: waiting for an H1 close {'above' if dirn > 0 else 'below'} {hi20 if dirn > 0 else lo20:.1f}"
     return dict(engine='BRR4', side=pos['side'] if pos else side, status=status, summary=summary, checks=chk, open=pos,

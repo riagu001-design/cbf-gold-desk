@@ -1,0 +1,5 @@
+variant                                |    n  /wk win%   3y R    PF    DD |     Y1     Y2  final x2cost | PASS
+BRR4 entries 07:00-20:00 (live now)    |  261  1.7   41   29.5  1.19  17.9 |    3.4   23.2    2.9   14.5 | YES
+BRR4 entries 06:00-20:00               |  273  1.8   42   40.9  1.25  15.7 |    0.2   29.9   10.8   25.3 | YES
+LORB range 07-08, entries 08-12 (live) |  231  1.5   41   35.0  1.25  19.8 |   20.8   13.9    0.3   24.0 | YES
+LORB range 06-07, entries 07-12        |  251  1.6   37   16.8   1.1  15.8 |    9.0   13.0   -5.1    3.8 | no

@@ -10,7 +10,8 @@ Rules:
   M15 ENTRY    an M15 candle comes back to the level (within 0.1 M15 ATR) and closes back beyond it in the breakout
                direction, bullish for buys (bearish for sells). Market order at that close.
   STOP         beyond the last 3 M15 candles plus 0.3 M15 ATR, at least 1 M15 ATR.  TARGET  2R.  Out Friday 21:00.
-  LIMITS       entries 07:00-20:00 London weekdays, one trade at a time, at most 3 a day; the brain's news and loss checks.
+  LIMITS       entries 06:00-20:00 London weekdays (from 1 Dec 2026, Woody: "Change it entries to open at 6:00"; tested in
+               backtest/research_2026-11-28/win6.py: 3 years +40.9R vs +29.5R, final year +10.8R, costs doubled +25.3R), one trade at a time, at most 3 a day; the brain's news and loss checks.
 Sized at the 0.01 lot minimum (the edge is modest). Runs every 5 minutes from loop.sh. Never places orders."""
 import csv, json, os, sys, datetime as dt
 sys.path.insert(0, os.path.dirname(__file__))
@@ -72,8 +73,8 @@ def main():
             st['setup']['left'] -= 1
             if st['setup']['left'] <= 0: st['setup'] = None
     s = st.get('setup'); dirn = st.get('dir', 0)
-    if not (wd < 5 and 7 <= now.hour < 20):
-        return out('no new entries outside 07:00-20:00 London (weekdays)' + (f'; watching the {s["side"]} retest of {s["level"]:.1f}' if s else ''))
+    if not (wd < 5 and 6 <= now.hour < 20):
+        return out('no new entries outside 06:00-20:00 London (weekdays)' + (f'; watching the {s["side"]} retest of {s["level"]:.1f}' if s else ''))
     if not s:
         return out({1: 'D1 and H4 bullish', -1: 'D1 and H4 bearish', 0: 'D1 and H4 do not agree'}[dirn] + ', waiting for an H1 breakout')
     m15 = candles('15m', 5)
