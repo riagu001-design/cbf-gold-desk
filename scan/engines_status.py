@@ -37,22 +37,22 @@ def word(d):
 
 
 def brr4(now, mark):
-    """BRR4 read: D1 and H4 bias, the H1 breakout level it is watching, the M15 retest trigger, the entry window."""
+    """BRR4 read (loosened 1 Dec 2026: D1 bias only, H4 shown for information): D1 bias, the H1 breakout level it is watching, the M15 retest trigger, the entry window."""
     st = _state('brr4_state.json')
     d1, h4, h1, m15 = a.candles('1d', 120), a.candles('4h', 40), a.candles('1h', 20), a.candles('15m', 5)
     bd, b4 = ema_bias(d1), ema_bias(h4)
-    dirn = bd if bd == b4 else 0
+    dirn = bd
     hi20, lo20 = max(x['h'] for x in h1[-20:]), min(x['l'] for x in h1[-20:])
     A = a.atr(m15)
     s, pos = st.get('setup'), st.get('open')
     win = now.weekday() < 5 and 6 <= now.hour < 20
     side = s['side'] if s else 'BUY' if dirn > 0 else 'SELL' if dirn < 0 else None
     chk = [('ok' if bd else 'no', f'D1 bias {word(bd)} (daily EMA20/50 and close)'),
-           ('ok' if b4 == bd and b4 else 'no', f'H4 direction {word(b4)}' + ('' if b4 == bd and b4 else ': D1 and H4 must agree')),
+           ('ok' if b4 == bd and b4 else 'wait', f'H4 direction {word(b4)} (for information; since 1 Dec only D1 must agree)'),
            ('ok' if s else 'wait', f"H1 setup: {s['side'].lower()} breakout level {s['level']:.1f}, valid {s['left']} more H1 candles" if s else
             (f'H1 setup: waiting for an H1 close above the 20-candle high {hi20:.1f}' if dirn > 0 else
-             f'H1 setup: waiting for an H1 close below the 20-candle low {lo20:.1f}' if dirn < 0 else 'H1 setup: none until D1 and H4 agree')),
-           ('wait', f"M15 entry: a 15m candle comes back to {s['level']:.1f} (within {0.1 * A:.1f}) and closes back {'above' if s['side'] == 'BUY' else 'below'} it, "
+             f'H1 setup: waiting for an H1 close below the 20-candle low {lo20:.1f}' if dirn < 0 else 'H1 setup: none until D1 has a bias')),
+           ('wait', f"M15 entry: a 15m candle comes back to {s['level']:.1f} (within {0.25 * A:.1f}) and closes back {'above' if s['side'] == 'BUY' else 'below'} it, "
                     f"{'bullish' if s['side'] == 'BUY' else 'bearish'}" if s else 'M15 entry: a retest of the H1 level that holds'),
            ('ok' if win else 'wait', 'Entry window open (06:00-20:00 London weekdays)' if win else 'Outside the entry window: entries 06:00-20:00 London weekdays')]
     entry = stop = target = None
@@ -65,11 +65,11 @@ def brr4(now, mark):
     if pos:
         status, summary = 'OPEN', f"{pos['side']} open from {pos['entry']:.1f}, stop {pos['stop']:.1f}, target {pos['target']:.1f}"
     elif not dirn:
-        status, summary = 'BLOCKED', f'D1 {word(bd)} and H4 {word(b4)} do not agree: no setup until they do'
+        status, summary = 'BLOCKED', f'D1 bias {word(bd)}: no setup until the daily trend is clear'
     elif s:
         status, summary = 'WATCH', f"Watching the {s['side'].lower()} retest of {s['level']:.1f}" + ('' if win else ' (entries resume 06:00 London on a weekday)')
     else:
-        status, summary = 'WAIT', f"D1 and H4 {word(dirn)}: waiting for an H1 close {'above' if dirn > 0 else 'below'} {hi20 if dirn > 0 else lo20:.1f}"
+        status, summary = 'WAIT', f"D1 {word(dirn)}: waiting for an H1 close {'above' if dirn > 0 else 'below'} {hi20 if dirn > 0 else lo20:.1f}"
     return dict(engine='BRR4', side=pos['side'] if pos else side, status=status, summary=summary, checks=chk, open=pos,
                 entry=round(pos['entry'] if pos else entry, 1) if (pos or entry) else None,
                 stop=round(pos['stop'] if pos else stop, 1) if (pos or stop) else None,
@@ -118,7 +118,7 @@ def account(now):
 
 
 def lorb(now, mark):
-    """LORB read (1 Dec 2026): today's 07:00-08:00 London range, the entry window 08:00-12:00, the trigger, any open trade."""
+    """LORB read (1 Dec 2026): today's 07:00-08:00 London range, the entry window 08:00-16:00 (from 1 Dec, loosened), the trigger, any open trade."""
     st = _state('lorb_state.json'); pos = st.get('open'); today = now.date()
     xs = [x for x in a.candles('5m', 1) if a.ldn(x['t']).date() == today and a.ldn(x['t']).hour == 7]
     hi, lo = (max(x['h'] for x in xs), min(x['l'] for x in xs)) if xs else (None, None)
@@ -132,11 +132,11 @@ def lorb(now, mark):
         status, summary = 'DONE', f"today's try is used ({st.get('why', 'done')}); next range 07:00-08:00 London tomorrow"
     elif mins < 8 * 60:
         status, summary = 'WAIT', ('building the 07:00-08:00 London range' + (f' ({lo:.1f}-{hi:.1f} so far)' if hi else '') +
-                                   ('; with D1 and H4 ' + word(dirn) + (', a 15m close ' + ('above the range high' if dirn > 0 else 'below the range low') + ' between 08:00 and 12:00 is the entry' if dirn else ': no trade unless they agree') if True else ''))
-    elif mins <= 12 * 60 and hi:
+                                   ('; with D1 and H4 ' + word(dirn) + (', a 15m close ' + ('above the range high' if dirn > 0 else 'below the range low') + ' between 08:00 and 16:00 is the entry' if dirn else ': no trade unless they agree') if True else ''))
+    elif mins <= 16 * 60 and hi:
         status = 'WATCH' if dirn else 'BLOCKED'
-        summary = (f'range {lo:.1f}-{hi:.1f}; ' + (f"waiting for a 15m close {'above ' + format(hi, '.1f') if dirn > 0 else 'below ' + format(lo, '.1f')} until 12:00 London" if dirn else 'D1 and H4 do not agree: no trade'))
+        summary = (f'range {lo:.1f}-{hi:.1f}; ' + (f"waiting for a 15m close {'above ' + format(hi, '.1f') if dirn > 0 else 'below ' + format(lo, '.1f')} until 16:00 London" if dirn else 'D1 and H4 do not agree: no trade'))
     else:
-        status, summary = 'DONE', 'no breakout by 12:00 London; next range tomorrow'
+        status, summary = 'DONE', 'no breakout by 16:00 London; next range tomorrow'
     lv = [(hi, 'LORB 07:00-08:00 range high'), (lo, 'LORB 07:00-08:00 range low')] if hi else []
     return dict(engine='LORB', status=status, summary=summary, open=pos, hi=hi, lo=lo, dir=dirn, levels=lv)

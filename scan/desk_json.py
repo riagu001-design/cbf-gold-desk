@@ -127,11 +127,11 @@ def main():
         # 29 Nov 2026: the live engines are BRR4 and D20 (tested, grade T, score 90, 0.01 lot); the pullback is dropped
         nw = bs.get('now') or {}
         bsd = br['side'] or ('BUY' if nw.get('bias') == 'UP' else 'SELL')
-        nw['scores'] = [dict(strategy=c_, side=sd, score=90, expected_R=r_, band='SEND') for c_, r_ in (('BRR4', 0.12), ('LORB', 0.15), ('D20', 0.46)) for sd in ('BUY', 'SELL')]
-        nw['best'] = dict(strategy='BRR4', side=bsd, score=90, expected_R=0.12, band='SEND')
+        nw['scores'] = [dict(strategy=c_, side=sd, score=90, expected_R=r_, band='SEND') for c_, r_ in (('BRR4', 0.11), ('LORB', 0.12), ('D20', 0.46)) for sd in ('BUY', 'SELL')]
+        nw['best'] = dict(strategy='BRR4', side=bsd, score=90, expected_R=0.11, band='SEND')
         nw['support'] = {'BUY': [], 'SELL': []}; nw['conflict'] = False  # 25 Nov: the page reads support.BUY and support.SELL
         nw['explain'] = ('Live engines (tested on 3 years of broker prices, sent to Telegram at 0.01 lot): BRR4 breakout and retest '
-                         '(+31.7R over 259 trades, PF 1.20), LORB London opening range breakout (+35.0R over 231 trades, PF 1.25, final year +0.3R, live from 1 Dec) '
+                         '(loosened 1 Dec: D1 bias only, +40.8R over 372 trades, PF 1.18, final year +17.2R), LORB London opening range breakout (loosened 1 Dec: entries to 16:00, +39.6R over 323 trades, PF 1.20, final year +10.8R) '
                          'and D20 daily 20-day breakout (+11.5R over 25 trades, PF 1.88). '
                          f"BRR4 now: {br['summary']}. LORB now: {lo_['summary']}. D20 now: {dd['summary']}. The brain still blocks news windows, the daily loss limit and duplicates. "
                          'Paper only: London breakout retest. Dropped: trend pullback (lost 60R on 3 years of broker prices).')

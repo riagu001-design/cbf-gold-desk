@@ -5,7 +5,10 @@ rules fixed before testing, OANDA XAU_USD Nov 2023 - Nov 2026: the only one of n
 year 2 +23.2R, costs doubled +15.3R, held-back final year +4.0R); 3 years 259 trades, 41% wins, +31.7R, PF 1.20,
 max drawdown 16.8R, longest losing run 9. Buys made the profit (+33.4R); sells were flat (-1.8R).
 Rules:
-  D1 BIAS + H4 DIRECTION  daily and 4H EMA20 above EMA50 with the close above EMA50 = buys only (both below = sells only).
+  D1 BIAS     daily EMA20 above EMA50 with the close above EMA50 = buys only (below = sells only). LOOSENED 1 Dec 2026
+              (Woody: "Loosen the rules"; backtest/research_2026-11-28/loosen.py variant B8): H4 need not agree, level valid
+              24 H1 candles (was 12), retest within 0.25 M15 ATR (was 0.1). Test: 372 trades (2.4 a week, was 1.8), +40.8R,
+              PF 1.18, year 1 +1.5R, year 2 +22.0R, final year +17.2R, costs doubled +19.4R, max drawdown 14.7R.
   H1 SETUP     an H1 close above the previous 20 H1 highs (below the 20 lows) = breakout level; valid for 12 H1 candles.
   M15 ENTRY    an M15 candle comes back to the level (within 0.1 M15 ATR) and closes back beyond it in the breakout
                direction, bullish for buys (bearish for sells). Market order at that close.
@@ -65,10 +68,10 @@ def main():
     # H1 setup: track the latest breakout level (checked on every new closed H1 candle, at any hour)
     if st.get('h1_last') != h1[-1]['t'] and len(h1) > 21:
         st['h1_last'] = h1[-1]['t']; y = h1[-1]
-        d = bias(candles('1d', 120)); d4 = bias(candles('4h', 40)); dirn = d if d == d4 else 0; st['dir'] = dirn
+        dirn = bias(candles('1d', 120)); st['dir'] = dirn  # D1 bias only from 1 Dec 2026 (loosened, B8)
         hi20 = max(x['h'] for x in h1[-21:-1]); lo20 = min(x['l'] for x in h1[-21:-1])
-        if dirn > 0 and y['c'] > hi20: st['setup'] = dict(side='BUY', level=hi20, h1_t=y['t'], left=12)
-        elif dirn < 0 and y['c'] < lo20: st['setup'] = dict(side='SELL', level=lo20, h1_t=y['t'], left=12)
+        if dirn > 0 and y['c'] > hi20: st['setup'] = dict(side='BUY', level=hi20, h1_t=y['t'], left=24)
+        elif dirn < 0 and y['c'] < lo20: st['setup'] = dict(side='SELL', level=lo20, h1_t=y['t'], left=24)
         elif st.get('setup'):
             st['setup']['left'] -= 1
             if st['setup']['left'] <= 0: st['setup'] = None
@@ -76,17 +79,17 @@ def main():
     if not (wd < 5 and 6 <= now.hour < 20):
         return out('no new entries outside 06:00-20:00 London (weekdays)' + (f'; watching the {s["side"]} retest of {s["level"]:.1f}' if s else ''))
     if not s:
-        return out({1: 'D1 and H4 bullish', -1: 'D1 and H4 bearish', 0: 'D1 and H4 do not agree'}[dirn] + ', waiting for an H1 breakout')
+        return out({1: 'D1 bullish', -1: 'D1 bearish', 0: 'D1 has no clear bias'}[dirn] + ', waiting for an H1 breakout')
     m15 = candles('15m', 5)
     if st.get('m15_last') == m15[-1]['t']: return out(f'watching the {s["side"]} retest of {s["level"]:.1f}, waiting for the next closed 15m candle')
     st['m15_last'] = m15[-1]['t']
     if m15[-1]['t'] <= s['h1_t'] + 3600 * 1000 - 1: return out(f'{s["side"]} breakout at {s["level"]:.1f} just formed')
     x = m15[-1]; A = atr(m15); buy = s['side'] == 'BUY'; sg = 1 if buy else -1; lvl = s['level']
-    touched = (x['l'] <= lvl + 0.1 * A) if buy else (x['h'] >= lvl - 0.1 * A)
+    touched = (x['l'] <= lvl + 0.25 * A) if buy else (x['h'] >= lvl - 0.25 * A)
     held = (x['c'] > lvl and x['c'] > x['o']) if buy else (x['c'] < lvl and x['c'] < x['o'])
     if not (touched and held): return out(f'waiting for a 15m retest of the {s["side"]} breakout level {lvl:.1f} that holds')
-    if not (bias(candles('1d', 120)) == sg and bias(candles('4h', 40)) == sg):  # the test checks D1 and H4 again at the entry
-        st['setup'] = None; return out(f'{s["side"]} retest held at {lvl:.1f} but D1 and H4 no longer agree: setup dropped')
+    if bias(candles('1d', 120)) != sg:  # the test checks the D1 bias again at the entry
+        st['setup'] = None; return out(f'{s["side"]} retest held at {lvl:.1f} but the D1 bias no longer agrees: setup dropped')
     today = now.strftime('%Y-%m-%d')
     if sum(1 for r in rs if r['opened'].startswith(today)) >= MAX_DAY: return out(f'{MAX_DAY} entries already today')
     e = x['c']; ext = min(b['l'] for b in m15[-3:]) if buy else max(b['h'] for b in m15[-3:])
@@ -94,9 +97,9 @@ def main():
     if sg * (e - stop) < A: stop = e - sg * A
     stop = round(stop, 1); risk = round(abs(e - stop), 2); target = round(e + sg * RR * risk, 1)
     dec, r = propose('BRR4', s['side'], e, stop, 'the 2R target or the stop', target=target, grade='T',
-                     note=(f'Breakout and retest · D1 and H4 {"bullish" if buy else "bearish"} · H1 closed {"above" if buy else "below"} the 20-candle '
+                     note=(f'Breakout and retest · D1 {"bullish" if buy else "bearish"} · H1 closed {"above" if buy else "below"} the 20-candle '
                            f'{"high" if buy else "low"} {lvl:.1f} · a 15m candle retested it and closed back {"above" if buy else "below"}. '
-                           f'Passed the 3-year broker test (+31.7R, PF 1.20); about 1 or 2 a week.'))
+                           f'Passed the 3-year broker test (+40.8R, PF 1.18, final year +17.2R); about 2 or 3 a week.'))
     opened = now.strftime('%Y-%m-%d %H:%M'); st['setup'] = None
     rs.append(dict(opened=opened, side=s['side'], entry=f'{e:.1f}', stop=f'{stop:.1f}', target=f'{target:.1f}', risk=f'{risk:.2f}', brain=dec.get('verdict'))); save(rs)
     st['open'] = dict(opened=opened, side=s['side'], entry=e, stop=stop, target=target, risk=risk, brain_id=dec.get('id'), checked_ms=x['T'] + 1)

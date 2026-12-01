@@ -90,9 +90,9 @@ def submit(p, ctx=None):
     elif p['strategy'] == 'PB':  # 28 Nov 2026 (Woody: "keep setup coming"): sent as UNPROVEN at the 0.01 lot minimum
         e = -0.07; parts = [('pullback, 3-year OANDA broker test Nov 2023 - Nov 2026: 848 trades, -60.2R, PF 0.90', p['side'], e, 848)]
     elif p['strategy'] == 'BRR4':  # 28 Nov 2026: D1/H4/H1/M15 breakout and retest, passed the 3-year broker test
-        e = 0.12; parts = [('D1/H4/H1/M15 breakout and retest, 3-year OANDA test: 259 trades, +31.7R, PF 1.20, final year +4.0R', p['side'], e, 259)]
+        e = 0.11; parts = [('breakout and retest, loosened 1 Dec (D1 bias only), 3-year OANDA test: 372 trades, +40.8R, PF 1.18, final year +17.2R', p['side'], e, 372)]
     elif p['strategy'] == 'LORB':  # 1 Dec 2026: London opening range breakout, passed the 3-year broker test
-        e = 0.15; parts = [('London opening range breakout with D1/H4 bias, 3-year OANDA test: 231 trades, +35.0R, PF 1.25, final year +0.3R', p['side'], e, 231)]
+        e = 0.12; parts = [('London opening range breakout, loosened 1 Dec (entries to 16:00), 3-year OANDA test: 323 trades, +39.6R, PF 1.20, final year +10.8R', p['side'], e, 323)]
     elif p['strategy'] == 'D20':  # 28 Nov 2026: daily 20-day breakout, the only candidate that passed the 3-year broker test
         e = 0.46; parts = [('daily 20-day breakout, 3-year OANDA broker test: 25 trades, +11.5R, PF 1.88, final year +4.7R', p['side'], e, 25)]
     else:
@@ -158,8 +158,8 @@ STYLE = {'H1': ('H1', 'EMA 9/21 Trend Cross', '1H EMA 9/21 cross · Market Entry
          'ASIA': ('M15', 'Asia Range Breakout', 'Pre-London breakout of the Asia high/low · No Chasing'),
          'SWING': ('D1', 'Daily Swing Pullback', 'Daily pullback to the 21 EMA · enter at the open'),
          'PB': ('M15', 'Trend Pullback (H1 control)', '15m dip to the EMA20 in the 1H trend · Market Entry · 2R'),
-         'BRR4': ('M15', 'Breakout & Retest (D1/H4/H1/M15)', 'H1 breakout, M15 retest that holds, D1 and H4 agree · Market Entry · 2R'),
-         'LORB': ('M15', 'London Opening Range Breakout', '07:00-08:00 London range, M15 close beyond it with D1 and H4 · Market Entry · 2R'),
+         'BRR4': ('M15', 'Breakout & Retest (D1/H4/H1/M15)', 'H1 breakout, M15 retest that holds, with the D1 bias · Market Entry · 2R'),
+         'LORB': ('M15', 'London Opening Range Breakout', '07:00-08:00 London range, M15 close beyond it by 16:00 with D1 and H4 · Market Entry · 2R'),
          'D20': ('D1', 'Daily 20-day Breakout', 'daily close beyond the 20-day high or low · Market Entry · 10-day exit')}
 
 

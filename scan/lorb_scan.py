@@ -11,6 +11,9 @@ Rules:
   ENTRY        08:00-12:00 London: the first M15 close above the range high (buys) / below the range low (sells) in the
                bias direction. Market order at that close. One try per day; the day is skipped if the range is under 0.5
                or over 3 M15 ATR.
+  LOOSENED 1 Dec 2026 (Woody: "Loosen the rules"; loosen.py variant L4): entries until 16:00 (was 12:00), range
+               0.3-4 M15 ATR (was 0.5-3). Test: 323 trades (2.1 a week, was 1.5), +39.6R, PF 1.20, year 1 +12.1R, year 2
+               +16.6R, final year +10.8R (was +0.3R), costs doubled +24.7R, max drawdown 11.4R.
   STOP         the other side of the range.  TARGET  2R.  Out Friday 21:00.
 Sized at the 0.01 lot minimum. Runs every 5 minutes from loop.sh. Never places orders."""
 import csv, json, os, sys, datetime as dt
@@ -64,29 +67,29 @@ def main():
     if wd > 4: return out('weekend: next London range 07:00-08:00 on Monday')
     mins = now.hour * 60 + now.minute
     if st.get('done') == today: return out(f"today's try is used ({st.get('why', 'done')}); next range 07:00-08:00 London tomorrow")
-    if mins < 8 * 60: return out('building the 07:00-08:00 London range; entries 08:00-12:00')
+    if mins < 8 * 60: return out('building the 07:00-08:00 London range; entries 08:00-16:00')
     m15 = candles('15m', 3); x = m15[-1]; xc = ldn(x['T'] + 1)  # last closed 15m candle and its close time
-    if xc.date() != now.date() or not (8 * 60 < xc.hour * 60 + xc.minute <= 12 * 60):
-        if mins > 12 * 60 + 5: st['done'] = today; st['why'] = 'no breakout by 12:00'
-        return out('no breakout by 12:00 London; next range tomorrow' if mins > 12 * 60 + 5 else 'waiting for the first closed 15m candle after 08:00')
+    if xc.date() != now.date() or not (8 * 60 < xc.hour * 60 + xc.minute <= 16 * 60):
+        if mins > 16 * 60 + 5: st['done'] = today; st['why'] = 'no breakout by 16:00'
+        return out('no breakout by 16:00 London; next range tomorrow' if mins > 16 * 60 + 5 else 'waiting for the first closed 15m candle after 08:00')
     if st.get('m15_last') == x['t']: return out('waiting for the next closed 15m candle')
     st['m15_last'] = x['t']
     hi, lo, n = london_range(now.date())
     if n < 6: st['done'] = today; st['why'] = f'only {n} 5m candles in the range'; return out(st['why'] + ': day skipped')
     A = atr(m15); w = hi - lo
-    if not (0.5 * A <= w <= 3 * A):
-        st['done'] = today; st['why'] = f'range {w:.1f} outside 0.5-3 M15 ATR ({A:.1f})'; return out(st['why'] + ': day skipped')
+    if not (0.3 * A <= w <= 4 * A):
+        st['done'] = today; st['why'] = f'range {w:.1f} outside 0.3-4 M15 ATR ({A:.1f})'; return out(st['why'] + ': day skipped')
     d = bias(candles('1d', 120)); d4 = bias(candles('4h', 40)); dirn = d if d == d4 else 0
     if not dirn: return out(f'range {lo:.1f}-{hi:.1f}; D1 and H4 do not agree: no trade')
     if not ((x['c'] > hi) if dirn > 0 else (x['c'] < lo)):
-        return out(f"range {lo:.1f}-{hi:.1f}, D1 and H4 {'bullish' if dirn > 0 else 'bearish'}: waiting for a 15m close {'above ' + format(hi, '.1f') if dirn > 0 else 'below ' + format(lo, '.1f')} until 12:00")
+        return out(f"range {lo:.1f}-{hi:.1f}, D1 and H4 {'bullish' if dirn > 0 else 'bearish'}: waiting for a 15m close {'above ' + format(hi, '.1f') if dirn > 0 else 'below ' + format(lo, '.1f')} until 16:00")
     buy = dirn > 0; sg = dirn; side = 'BUY' if buy else 'SELL'; e = x['c']
     stop = round(lo if buy else hi, 1); risk = round(abs(e - stop), 2); target = round(e + sg * RR * risk, 1)
     st['done'] = today; st['why'] = f'{side} sent'
     dec, r = propose('LORB', side, e, stop, 'the 2R target or the stop', target=target, grade='T',
                      note=(f'London opening range breakout · D1 and H4 {"bullish" if buy else "bearish"} · 07:00-08:00 range {lo:.1f}-{hi:.1f} · '
                            f'a 15m candle closed {"above" if buy else "below"} it. Stop at the other side of the range. '
-                           f'Passed the 3-year broker test (+35.0R, PF 1.25; final year only +0.3R); about 1 or 2 a week.'))
+                           f'Passed the 3-year broker test (+39.6R, PF 1.20, final year +10.8R); about 2 a week.'))
     opened = now.strftime('%Y-%m-%d %H:%M')
     rs.append(dict(opened=opened, side=side, entry=f'{e:.1f}', stop=f'{stop:.1f}', target=f'{target:.1f}', risk=f'{risk:.2f}', brain=dec.get('verdict'))); save(rs)
     st['open'] = dict(opened=opened, side=side, entry=e, stop=stop, target=target, risk=risk, brain_id=dec.get('id'), checked_ms=x['T'] + 1)
