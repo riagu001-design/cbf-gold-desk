@@ -213,6 +213,18 @@ def main():
             spoken.append(f"The breakout and retest engine is watching a {b_['side'].lower()} retest of {say(b_['entry'])}: it needs a fifteen minute candle to come back there and close back {'above' if b_['side'] == 'BUY' else 'below'} it.")
         else:
             spoken.append(f"The breakout and retest engine has the daily and four hour trends {word(b_['d1'])}; it waits for a one hour close {'above' if b_['d1'] > 0 else 'below'} the 20-candle {'high' if b_['d1'] > 0 else 'low'} to set its level.")
+        try:  # 1 Dec 2026: LORB, the London opening range breakout
+            lr = es.lorb(now, mark)
+            facts.append('TESTED ENGINE LORB (London opening range breakout, sent to Telegram, 0.01 lot, live from 1 Dec 2026) now: ' + lr['summary'] + '.')
+            if lr['open']:
+                lv2 = (mark - lr['open']['entry']) * (1 if lr['open']['side'] == 'BUY' else -1)
+                spoken.append(f"The London range breakout {lr['open']['side'].lower()} from {say(lr['open']['entry'])} is open, stop {say(lr['open']['stop'])}, target {say(lr['open']['target'])}, {'up' if lv2 >= 0 else 'down'} {abs(lv2):.0f} dollars at 0.01 lot.")
+            elif lr['status'] in ('WAIT', 'WATCH') and lr['hi'] and lr['dir']:
+                spoken.append(f"The London range breakout has today's range at {say(lr['lo'])} to {say(lr['hi'])}{' so far' if now.hour < 8 else ''}: a fifteen minute close {'above ' + say(lr['hi']) if lr['dir'] > 0 else 'below ' + say(lr['lo'])} before noon would be a {'buy' if lr['dir'] > 0 else 'sell'}.")
+            else:
+                spoken.append('The London range breakout: ' + lr['summary'] + '.')
+        except Exception as ex:
+            facts.append(f'LORB read failed this time ({type(ex).__name__}).')
         d_ = es_dd
         if d_['open']:
             lv_ = (mark - d_['open']['entry']) * (1 if d_['open']['side'] == 'BUY' else -1)
@@ -306,7 +318,7 @@ def main():
             paper_today += sum(1 for r in _csv.DictReader(open(f'{G}/{_f}')) if (r.get('opened') or '').startswith(now.strftime('%Y-%m-%d')))
         except (OSError, ValueError):
             pass
-    spoken.append(f'Only tested setups go to Telegram, at the 0.01 lot minimum: the breakout and retest and the daily breakout. The trend pullback is dropped' + (pb_txt or '') + f'. The account is about {BALANCE_START + pl:.0f} dollars if every signal was taken at 0.01 lot.')
+    spoken.append(f'Only tested setups go to Telegram, at the 0.01 lot minimum: the breakout and retest, the London range breakout and the daily breakout. The trend pullback is dropped' + (pb_txt or '') + f'. The account is about {BALANCE_START + pl:.0f} dollars if every signal was taken at 0.01 lot.')
 
     # news
     try:
