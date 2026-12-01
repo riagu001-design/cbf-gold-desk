@@ -115,3 +115,28 @@ def account(now):
     tested_closed = [r for r in tested if r.get('closed') and r.get('R')]
     return dict(balance=round(START + pl, 2), pl=round(pl, 2), wins=wins, losses=losses, closed=len(closed), today_n=len(tt), today_pl=round(t_pl, 2),
                 n=len(ts), tested_n=len(tested), tested_closed=len(tested_closed), tested_R=round(sum(float(r['R']) for r in tested_closed), 2))
+
+
+def lorb(now, mark):
+    """LORB read (1 Dec 2026): today's 07:00-08:00 London range, the entry window 08:00-12:00, the trigger, any open trade."""
+    st = _state('lorb_state.json'); pos = st.get('open'); today = now.date()
+    xs = [x for x in a.candles('5m', 1) if a.ldn(x['t']).date() == today and a.ldn(x['t']).hour == 7]
+    hi, lo = (max(x['h'] for x in xs), min(x['l'] for x in xs)) if xs else (None, None)
+    bd, b4 = ema_bias(a.candles('1d', 120)), ema_bias(a.candles('4h', 40)); dirn = bd if bd == b4 else 0
+    mins = now.hour * 60 + now.minute; wk = now.weekday() < 5
+    if pos:
+        status, summary = 'OPEN', f"{pos['side']} open from {pos['entry']:.1f}, stop {pos['stop']:.1f}, target {pos['target']:.1f}"
+    elif not wk:
+        status, summary = 'WAIT', 'weekend: next 07:00-08:00 London range on Monday'
+    elif st.get('done') == today.isoformat():
+        status, summary = 'DONE', f"today's try is used ({st.get('why', 'done')}); next range 07:00-08:00 London tomorrow"
+    elif mins < 8 * 60:
+        status, summary = 'WAIT', ('building the 07:00-08:00 London range' + (f' ({lo:.1f}-{hi:.1f} so far)' if hi else '') +
+                                   ('; with D1 and H4 ' + word(dirn) + (', a 15m close ' + ('above the range high' if dirn > 0 else 'below the range low') + ' between 08:00 and 12:00 is the entry' if dirn else ': no trade unless they agree') if True else ''))
+    elif mins <= 12 * 60 and hi:
+        status = 'WATCH' if dirn else 'BLOCKED'
+        summary = (f'range {lo:.1f}-{hi:.1f}; ' + (f"waiting for a 15m close {'above ' + format(hi, '.1f') if dirn > 0 else 'below ' + format(lo, '.1f')} until 12:00 London" if dirn else 'D1 and H4 do not agree: no trade'))
+    else:
+        status, summary = 'DONE', 'no breakout by 12:00 London; next range tomorrow'
+    lv = [(hi, 'LORB 07:00-08:00 range high'), (lo, 'LORB 07:00-08:00 range low')] if hi else []
+    return dict(engine='LORB', status=status, summary=summary, open=pos, hi=hi, lo=lo, dir=dirn, levels=lv)

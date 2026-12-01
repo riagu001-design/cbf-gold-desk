@@ -37,8 +37,10 @@ def main():
     mark = sq_feed.live_price()
 
     # status
-    try:
-        last = open(f'{G}/scan_loop.log').read().strip().splitlines()[-1]
+    try:  # 1 Dec 2026 (Woody: "Desk information are not fresh"): the latest line of each live engine, not only the last log line
+        ll = open(f'{G}/scan_loop.log').read().strip().splitlines()[-40:]
+        pick = [next((l for l in reversed(ll) if f': {e_} ' in l), None) for e_ in ('BRR4', 'LORB', 'D20')]
+        last = ' · '.join(l for l in pick if l) or (ll[-1] if ll else '')
     except (OSError, IndexError):
         last = ''
     running = subprocess.run(['bash', '/home/user/cbf-gold-desk/scan/checker_ok.sh'], capture_output=True, text=True).stdout.strip() == 'RUNNING'
@@ -47,20 +49,21 @@ def main():
     import engines_status as es
     rows.append(dict(kind='status', id='checker', status='running' if running else 'stopped', note=last, at=iso(now),
                      side=None, entry=mark, stop=None, target=None, result=None,
-                     strategy='Live to Telegram (tested, 0.01 lot): BRR4 breakout and retest (D1/H4/H1/M15) and D20 daily 20-day breakout. '
+                     strategy='Live to Telegram (tested, 0.01 lot): BRR4 breakout and retest (D1/H4/H1/M15), LORB London opening range breakout and D20 daily 20-day breakout. '
                               'Paper: London breakout retest. Dropped 28 Nov: trend pullback. Prices: Swissquote.',
                      last='in hours' if hours else 'outside hours'))
 
     # 29 Nov 2026 (Woody: "the pullback is not the priority"): the desk shows the tested engines, BRR4 and D20
-    br, dd = es.brr4(now, mark), es.d20(mark)
+    br, dd, lo_ = es.brr4(now, mark), es.d20(mark), es.lorb(now, mark)
     pdh, pdl = d1[-1]['h'], d1[-1]['l']
-    lv = [(pdh, 'last broker day high'), (pdl, 'last broker day low')] + br['levels'] + dd['levels']
+    lv = [(pdh, 'last broker day high'), (pdl, 'last broker day low')] + br['levels'] + dd['levels'] + lo_['levels']
     if dd['open']:
         lv.append((dd['lo10'] if dd['open']['side'] == 'BUY' else dd['hi10'], 'D20 10-day exit level'))
     for p_, why in sorted(set((round(x, 1), w) for x, w in lv)):
         rows.append(dict(kind='level', id=f'L{p_:.1f}{why[:4]}', side='resistance' if p_ > mark else 'support', entry=p_, note=why,
                          status=None, stop=None, target=None, result=None, strategy=None, last=None, at=iso(now)))
-    chk = br['checks'] + [('ok' if dd['open'] else 'wait', 'D20 daily breakout: ' + dd['summary'])]
+    chk = br['checks'] + [('ok' if lo_['open'] else 'wait', 'LORB London range breakout: ' + lo_['summary']),
+                          ('ok' if dd['open'] else 'wait', 'D20 daily breakout: ' + dd['summary'])]
     try:
         bl = [l for l in open(f'{G}/scan_loop.log').read().splitlines() if ': BRR4 ' in l][-1]
     except (OSError, IndexError):
@@ -69,11 +72,11 @@ def main():
                 entry=br['entry'], stop=br['stop'], target=br['target'], result=None, at=iso(now),
                 strategy='BRR4 breakout and retest (D1 bias, H4 direction, H1 setup, M15 entry) · tested, 0.01 lot',
                 note='\n'.join(f'{a_}|{t_}' for a_, t_ in chk),
-                last=br['summary'] + '. D20: ' + dd['summary'] + (f'. Engine log {bl}' if bl else ''))
+                last=br['summary'] + '. LORB: ' + lo_['summary'] + '. D20: ' + dd['summary'] + (f'. Engine log {bl}' if bl else ''))
     if bl and 'SETUP' in bl:
         tl = now.replace(hour=int(bl[:2]), minute=int(bl[3:5]), second=0, microsecond=0)
         if 0 <= (now - tl).total_seconds() <= 900: best['status'] = 'VALID'
-    for code, o_, note_ in (('BRR4', br['open'], 'BRR4 breakout and retest, tested, 0.01 lot'), ('D20', dd['open'], 'D20 daily breakout, tested, 0.01 lot')):
+    for code, o_, note_ in (('BRR4', br['open'], 'BRR4 breakout and retest, tested, 0.01 lot'), ('LORB', lo_['open'], 'LORB London opening range breakout, tested, 0.01 lot'), ('D20', dd['open'], 'D20 daily breakout, tested, 0.01 lot')):
         if o_:
             rows.append(dict(kind='trade', id=code + o_['opened'], side=o_['side'], entry=o_['entry'], stop=o_['stop'], target=o_.get('target'),
                              status='Open', result=round((mark - o_['entry']) * (1 if o_['side'] == 'BUY' else -1), 2), note=note_, strategy=code,
@@ -124,15 +127,16 @@ def main():
         # 29 Nov 2026: the live engines are BRR4 and D20 (tested, grade T, score 90, 0.01 lot); the pullback is dropped
         nw = bs.get('now') or {}
         bsd = br['side'] or ('BUY' if nw.get('bias') == 'UP' else 'SELL')
-        nw['scores'] = [dict(strategy=c_, side=sd, score=90, expected_R=r_, band='SEND') for c_, r_ in (('BRR4', 0.12), ('D20', 0.46)) for sd in ('BUY', 'SELL')]
+        nw['scores'] = [dict(strategy=c_, side=sd, score=90, expected_R=r_, band='SEND') for c_, r_ in (('BRR4', 0.12), ('LORB', 0.15), ('D20', 0.46)) for sd in ('BUY', 'SELL')]
         nw['best'] = dict(strategy='BRR4', side=bsd, score=90, expected_R=0.12, band='SEND')
         nw['support'] = {'BUY': [], 'SELL': []}; nw['conflict'] = False  # 25 Nov: the page reads support.BUY and support.SELL
         nw['explain'] = ('Live engines (tested on 3 years of broker prices, sent to Telegram at 0.01 lot): BRR4 breakout and retest '
-                         '(+31.7R over 259 trades, PF 1.20) and D20 daily 20-day breakout (+11.5R over 25 trades, PF 1.88). '
-                         f"BRR4 now: {br['summary']}. D20 now: {dd['summary']}. The brain still blocks news windows, the daily loss limit and duplicates. "
+                         '(+31.7R over 259 trades, PF 1.20), LORB London opening range breakout (+35.0R over 231 trades, PF 1.25, final year +0.3R, live from 1 Dec) '
+                         'and D20 daily 20-day breakout (+11.5R over 25 trades, PF 1.88). '
+                         f"BRR4 now: {br['summary']}. LORB now: {lo_['summary']}. D20 now: {dd['summary']}. The brain still blocks news windows, the daily loss limit and duplicates. "
                          'Paper only: London breakout retest. Dropped: trend pullback (lost 60R on 3 years of broker prices).')
         bs['now'] = nw
-        rows.append(dict(kind='brain', id='brain', status='operational: BRR4 and D20 tested engines (29 Nov, Woody)', at=iso(now), side=None,
+        rows.append(dict(kind='brain', id='brain', status='operational: BRR4, LORB and D20 tested engines (LORB added 1 Dec, Woody)', at=iso(now), side=None,
                          entry=None, stop=None, target=None, result=None, strategy='CrownBearer Neural Brain', note='', last='', brain=bs))
     except Exception as ex:
         rows.append(dict(kind='brain', id='brain', status=f'error {type(ex).__name__}: {ex}', at=iso(now), side=None, entry=None, stop=None,
