@@ -16,6 +16,7 @@ while true; do
   # 28 Nov 2026 (Woody: "Drop the trend pullback, only send tested setups"): pb_scan.py is off (lost 60R on 3 years of broker prices).
   python3 "$D/br_scan.py" >> "$G/scan_loop.log" 2>&1    # PAPER: London breakout and retest, logged only (not sent)
   python3 "$D/brr4_scan.py" >> "$G/scan_loop.log" 2>&1  # TESTED from 28 Nov 2026: D1/H4/H1/M15 breakout and retest (passed the 3-year test)
+  python3 "$D/lorb_scan.py" >> "$G/scan_loop.log" 2>&1  # TESTED from 1 Dec 2026: London opening range breakout (passed the 3-year test; Woody: "Yes do that")
   python3 "$D/d20_scan.py" >> "$G/scan_loop.log" 2>&1   # TESTED from 28 Nov 2026: daily 20-day breakout (passed the 3-year test)
   python3 "$D/updates.py" >> "$G/scan_loop.log" 2>&1   # 18 Nov (Woody): daily market updates (Asia range, London/NY plans, Market flips)
 done

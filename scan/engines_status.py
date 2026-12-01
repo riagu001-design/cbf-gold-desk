@@ -16,6 +16,7 @@ from brr4_scan import bias as ema_bias
 G = '/home/user/gold-desk'
 START = 194.74  # balance at the 30 Oct weekly report
 LOGS = [('BRR4', 'Breakout and retest (D1/H4/H1/M15)', 'brr4_log.csv', True), ('D20', 'Daily 20-day breakout', 'd20_log.csv', True),
+        ('LORB', 'London opening range breakout', 'lorb_log.csv', True),
         ('PB', 'Trend pullback (dropped 28 Nov)', 'pb_log.csv', False)]
 
 
