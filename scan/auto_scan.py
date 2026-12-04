@@ -128,14 +128,12 @@ def news_block(now):
         return False, 'News calendar not checked'
     if n.get('date') != now.strftime('%Y-%m-%d'):
         return False, 'News calendar not checked'
-    # 16 Nov, Woody: no new entries from 5 minutes before to 5 minutes after high-impact news;
-    # setups 6-15 minutes either side are still sent, with a news warning.
+    # 4 Dec 2026, Woody: "Don't let it block anything". News never blocks entries any more;
+    # setups within 15 minutes either side of high-impact news are sent with a news warning.
     note = None
     for hm, name in n.get('events', []):
         h, m = map(int, hm.split(':'))
         gap = abs((now.hour * 60 + now.minute) - (h * 60 + m))
-        if gap <= 5:
-            return True, f'{name} at {hm}'
         if gap <= 15 and note is None:
             note = f'⚠️ NEWS WINDOW: {name} at {hm}. Expect wide spreads and fast spikes'
     return False, note

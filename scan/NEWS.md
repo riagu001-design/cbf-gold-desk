@@ -9,8 +9,8 @@ If /home/user/gold-desk/news_today.json is missing or its "date" is not today's 
    (about 5 Firecrawl credits). Use each event's datetime_utc converted to London time (GMT in winter, BST in summer),
    write news_week.json {"week_start", "source", "events": {"YYYY-MM-DD": [["HH:MM", "name"], ...], ...}} for every
    weekday of that week (empty lists where none), then write news_today.json from it.
-auto_scan.py blocks new entries from 5 min before to 5 min after each listed time (16 Nov rule, Woody) and adds a
-news warning to setups 6-15 min either side. FMP has no economic calendar on this plan, so do not use it.
+auto_scan.py no longer blocks entries around news (4 Dec 2026, Woody: "Don't let it block anything"); it adds a
+news warning to setups within 15 min either side. FMP has no economic calendar on this plan, so do not use it.
 If the calendar cannot be read, do not write the file (setups then carry "News calendar not checked").
 
 Daily swing check (SWING.md): SWITCHED OFF 23 Nov 2026 (Woody: "Delete all of them"). Do not run it.
